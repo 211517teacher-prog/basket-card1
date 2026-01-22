@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>バスケ探究学習カード</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap');
+        body { font-family: 'Noto Sans JP', sans-serif; background-color: #f8fafc; color: #1e293b; }
+        .section-card { background: white; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); margin-bottom: 2rem; padding: 1.5rem; border: 1px solid #e2e8f0; }
+        #toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #059669; color: white; padding: 12px 24px; border-radius: 9999px; display: none; z-index: 1000; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+        .video-container { aspect-ratio: 16 / 9; background: #0f172a; border-radius: 0.75rem; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+        .drop-zone { border: 2px dashed #cbd5e1; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; }
+        
+        /* 作戦盤のスタイル調整 */
+        .board-container { 
+            position: relative; 
+            width: 100%; 
+            background-color: #f3f4f6; /* コートの色（明るめ） */
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23e5e7eb'/%3E%3Cpath d='M20,0 L20,400 M380,0 L380,400 M0,20 L400,20' stroke='%2394a3b8' stroke-width='2' fill='none'/%3E%3Cpath d='M100,20 L100,140 L300,140 L300,20' stroke='%2394a3b8' stroke-width='2' fill='none'/%3E%3Cpath d='M140,20 L140,140 L260,140 L260,20' stroke='%2394a3b8' stroke-width='2' fill='none'/%3E%3Cpath d='M140,140 a60,60 0 0,0 120,0' stroke='%2394a3b8' stroke-width='2' fill='none'/%3E%3Cpath d='M50,20 a150,150 0 0,0 300,0' stroke='%2394a3b8' stroke-width='2' fill='none'/%3E%3Ccircle cx='200' cy='60' r='12' stroke='%2394a3b8' stroke-width='2' fill='none'/%3E%3Cline x1='180' y1='60' x2='220' y2='60' stroke='%2394a3b8' stroke-width='2'/%3E%3C/svg%3E");
+            background-size: cover;
+            border-radius: 0.75rem; 
+            aspect-ratio: 1 / 1; 
+            overflow: hidden; 
+            touch-action: none; 
+            border: 4px solid #334155; 
+        }
+        
+        #paintCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; }
+        .player-icon { position: absolute; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 12px; color: white; cursor: move; z-index: 30; border: 2px solid white; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        .offense { background-color: #ef4444; } .defense { background-color: #3b82f6; } .ball { background-color: #f97316; width: 24px; height: 24px; z-index: 40; border-color: #7c2d12; }
+        .rating-btn { transition: all 0.2s; background-color: #f1f5f9; }
+        .rating-btn.active-A { background-color: #ef4444; color: white; }
+        .rating-btn.active-B { background-color: #f59e0b; color: white; }
+        .rating-btn.active-C { background-color: #3b82f6; color: white; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="toast" class="font-bold flex items-center gap-2">
+        <i class="fas fa-check-circle"></i> 送信が完了しました
+    </div>
+
+    <div class="max-w-6xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-black text-slate-900 mb-2 italic uppercase tracking-tighter">Basketball Inquiry Card</h1>
+            <div class="flex flex-wrap justify-center gap-6 text-slate-600">
+                <p>チーム名：<input type="text" id="teamName" class="border-b-2 border-slate-300 outline-none bg-transparent px-2 text-slate-900 font-bold" placeholder="チーム名を入力"></p>
+                <p>日付：<span id="currentDateDisplay" class="font-bold"></span></p>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- 左カラム -->
+            <div class="lg:col-span-6 space-y-6">
+                <section class="section-card">
+                    <h2 class="font-bold mb-3 text-orange-600 flex items-center gap-2"><i class="fas fa-bullseye"></i> 1. 本日の探究課題</h2>
+                    <textarea id="taskInput" class="w-full p-3 bg-slate-50 border rounded-lg focus:ring-2 focus:ring-orange-500 outline-none" rows="2" placeholder="解決したい課題"></textarea>
+                </section>
+
+                <section class="section-card">
+                    <h2 class="font-bold mb-3 text-blue-600 flex items-center gap-2"><i class="fas fa-video"></i> 2. プレイ分析</h2>
+                    <div class="space-y-4">
+                        <div class="video-container" id="videoWrapper">
+                            <div class="drop-zone" onclick="document.getElementById('videoFile').click()">
+                                <i class="fas fa-cloud-upload-alt text-3xl text-slate-400 mb-2"></i>
+                                <p class="text-sm font-bold text-slate-500">分析用動画を選択</p>
+                                <input type="file" id="videoFile" class="hidden" accept="video/*">
+                            </div>
+                        </div>
+                        <textarea id="selfAnalysis" class="w-full p-3 bg-slate-50 border rounded-lg text-sm" rows="3" placeholder="気づいた点など..."></textarea>
+                    </div>
+                </section>
+
+                <section class="section-card">
+                    <h2 class="font-bold mb-3 text-emerald-600 flex items-center gap-2"><i class="fas fa-chart-bar"></i> 3. スタッツ</h2>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="bg-emerald-50 p-2 rounded text-center">
+                            <p class="text-[10px] font-bold">SHOT(成功/試行)</p>
+                            <div class="flex items-center gap-1 mt-1">
+                                <input type="number" id="stat_shot_1" class="w-full p-1 text-center text-xs border rounded" placeholder="0">
+                                <span>/</span>
+                                <input type="number" id="stat_shot_2" class="w-full p-1 text-center text-xs border rounded" placeholder="0">
+                            </div>
+                        </div>
+                        <div class="bg-emerald-50 p-2 rounded text-center">
+                            <p class="text-[10px] font-bold">TO</p>
+                            <input type="number" id="stat_to" class="w-full mt-1 p-1 text-center text-xs border rounded" placeholder="0">
+                        </div>
+                        <div class="bg-emerald-50 p-2 rounded text-center">
+                            <p class="text-[10px] font-bold">REB</p>
+                            <input type="number" id="stat_reb" class="w-full mt-1 p-1 text-center text-xs border rounded" placeholder="0">
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 右カラム -->
+            <div class="lg:col-span-6 space-y-6">
+                <section class="section-card">
+                    <h2 class="font-bold mb-3 text-purple-600 flex items-center gap-2"><i class="fas fa-chalkboard-user"></i> 4. 作戦盤 (5vs5)</h2>
+                    <div class="board-container mb-4" id="boardWrapper">
+                        <canvas id="paintCanvas"></canvas>
+                        <div id="playerLayer">
+                            <div class="player-icon offense draggable" id="o1" style="top: 80%; left: 45%;">1</div>
+                            <div class="player-icon offense draggable" id="o2" style="top: 70%; left: 15%;">2</div>
+                            <div class="player-icon offense draggable" id="o3" style="top: 70%; left: 75%;">3</div>
+                            <div class="player-icon offense draggable" id="o4" style="top: 55%; left: 10%;">4</div>
+                            <div class="player-icon offense draggable" id="o5" style="top: 55%; left: 80%;">5</div>
+                            <div class="player-icon defense draggable" id="d1" style="top: 45%; left: 45%;">1</div>
+                            <div class="player-icon defense draggable" id="d2" style="top: 35%; left: 25%;">2</div>
+                            <div class="player-icon defense draggable" id="d3" style="top: 35%; left: 65%;">3</div>
+                            <div class="player-icon defense draggable" id="d4" style="top: 20%; left: 30%;">4</div>
+                            <div class="player-icon defense draggable" id="d5" style="top: 20%; left: 60%;">5</div>
+                            <div class="player-icon ball draggable" id="ball" style="top: 85%; left: 52%;"><i class="fas fa-basketball-ball text-[10px]"></i></div>
+                        </div>
+                    </div>
+                    <textarea id="strategyTalk" class="w-full p-3 bg-slate-50 border rounded-lg text-sm" rows="2" placeholder="戦術メモ..."></textarea>
+                </section>
+
+                <section class="section-card">
+                    <h2 class="font-bold mb-3 text-rose-600 flex items-center gap-2"><i class="fas fa-star"></i> 5. 振り返り</h2>
+                    <div class="flex justify-center gap-4 mb-4">
+                        <button onclick="setRating('A')" id="btnA" class="rating-btn w-16 h-16 rounded-2xl flex flex-col items-center justify-center shadow-sm">
+                            <span class="text-xl font-black">A</span><span class="text-[10px]">満足</span>
+                        </button>
+                        <button onclick="setRating('B')" id="btnB" class="rating-btn w-16 h-16 rounded-2xl flex flex-col items-center justify-center shadow-sm">
+                            <span class="text-xl font-black">B</span><span class="text-[10px]">普通</span>
+                        </button>
+                        <button onclick="setRating('C')" id="btnC" class="rating-btn w-16 h-16 rounded-2xl flex flex-col items-center justify-center shadow-sm">
+                            <span class="text-xl font-black">C</span><span class="text-[10px]">課題</span>
+                        </button>
+                    </div>
+                    <textarea id="finalReflection" class="w-full p-3 bg-slate-50 border rounded-lg text-sm" rows="2" placeholder="次回の目標..."></textarea>
+                </section>
+            </div>
+        </div>
+
+        <div class="flex flex-col md:flex-row gap-4 mb-12">
+            <button id="saveBtn" class="flex-1 bg-blue-600 text-white py-4 rounded-xl font-bold shadow-lg hover:bg-blue-700 active:scale-95 transition-all flex items-center justify-center gap-2">
+                <i id="saveIcon" class="fas fa-paper-plane"></i> <span>スプレッドシートへ送信</span>
+            </button>
+            <button onclick="window.print()" class="bg-slate-800 text-white px-8 py-4 rounded-xl font-bold flex items-center justify-center gap-2">
+                <i class="fas fa-print"></i> 印刷/PDF
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbysDu9ij-66okVrBlVOS_RQ69LtrEn9gOZTUe2EveUVRKbSOD5x7I-ZfkkurXrOKV-S-g/exec";
+        let currentRating = "";
+
+        document.getElementById('currentDateDisplay').innerText = new Date().toLocaleDateString('ja-JP');
+
+        function setRating(val) {
+            currentRating = val;
+            ['A', 'B', 'C'].forEach(r => {
+                document.getElementById('btn' + r).className = 'rating-btn w-16 h-16 rounded-2xl flex flex-col items-center justify-center shadow-sm';
+            });
+            document.getElementById('btn' + val).classList.add('active-' + val);
+        }
+
+        const canvas = document.getElementById('paintCanvas');
+        const board = document.getElementById('boardWrapper');
+        function initCanvas() {
+            canvas.width = board.offsetWidth;
+            canvas.height = board.offsetHeight;
+        }
+        window.onload = initCanvas;
+        window.onresize = initCanvas;
+
+        let activeEl = null;
+        document.querySelectorAll('.draggable').forEach(el => {
+            const start = (e) => { activeEl = el; e.preventDefault(); };
+            el.addEventListener('mousedown', start);
+            el.addEventListener('touchstart', start, {passive: false});
+        });
+        window.addEventListener('mousemove', (e) => { if(!activeEl) return; moveAt(e.clientX, e.clientY); });
+        window.addEventListener('touchmove', (e) => { if(!activeEl) return; moveAt(e.touches[0].clientX, e.touches[0].clientY); }, {passive: false});
+        
+        function moveAt(clientX, clientY) {
+            const rect = board.getBoundingClientRect();
+            let x = ((clientX - rect.left) / rect.width) * 100;
+            let y = ((clientY - rect.top) / rect.height) * 100;
+            activeEl.style.left = Math.min(95, Math.max(0, x)) + "%";
+            activeEl.style.top = Math.min(95, Math.max(0, y)) + "%";
+        }
+        window.addEventListener('mouseup', () => activeEl = null);
+        window.addEventListener('touchend', () => activeEl = null);
+
+        document.getElementById('videoFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const url = URL.createObjectURL(file);
+                document.getElementById('videoWrapper').innerHTML = `<video src="${url}" controls class="w-full h-full object-contain"></video>`;
+            }
+        });
+
+        document.getElementById('saveBtn').addEventListener('click', async () => {
+            const btn = document.getElementById('saveBtn');
+            const icon = document.getElementById('saveIcon');
+            const team = document.getElementById('teamName').value.trim();
+
+            if (!team) {
+                alert("チーム名を入力してください。");
+                return;
+            }
+
+            btn.disabled = true;
+            btn.classList.add('opacity-50');
+            icon.className = "fas fa-spinner fa-spin";
+
+            const payload = {
+                timestamp: new Date().toLocaleString('ja-JP'),
+                teamName: team,
+                task: document.getElementById('taskInput').value,
+                analysis: document.getElementById('selfAnalysis').value,
+                stats: {
+                    shot: `${document.getElementById('stat_shot_1').value} / ${document.getElementById('stat_shot_2').value}`,
+                    to: document.getElementById('stat_to').value,
+                    reb: document.getElementById('stat_reb').value
+                },
+                strategy: document.getElementById('strategyTalk').value,
+                rating: currentRating,
+                reflection: document.getElementById('finalReflection').value
+            };
+
+            try {
+                let success = false;
+                let delay = 1000;
+                for (let i = 0; i < 5; i++) {
+                    try {
+                        await fetch(GAS_URL, {
+                            method: "POST",
+                            mode: "no-cors", 
+                            headers: { "Content-Type": "text/plain" },
+                            body: JSON.stringify(payload)
+                        });
+                        success = true;
+                        break;
+                    } catch (e) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                    }
+                }
+
+                if (success) {
+                    document.getElementById('toast').style.display = 'flex';
+                    setTimeout(() => { document.getElementById('toast').style.display = 'none'; }, 3000);
+                } else {
+                    throw new Error("通信に失敗しました。");
+                }
+
+            } catch (error) {
+                console.error("Error:", error);
+                alert("送信中にエラーが発生しました。接続を確認してください。");
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50');
+                icon.className = "fas fa-paper-plane";
+            }
+        });
+    </script>
+</body>
+</html>
